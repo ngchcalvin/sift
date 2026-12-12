@@ -310,23 +310,35 @@ async function* walk(dir,path,sub){
  }
 }
 async function startScan(){
- setProg(0,'Listing files…');
- let n=0;
+ const T0=Date.now(),secs=()=>Math.round((Date.now()-T0)/1000)+'s';
+ try{
+ // 1. find image files (fast: names only)
+ setProg(0,'Opening folder…');
+ const items=[];
  for(const [ri,root] of S.roots.entries()){
-  const src=root.ro?root.files.map(f=>({file:f,path:f.webkitRelativePath.split('/').slice(1).join('/')})):walk(root.handle,'',S.opt.sub);
-  for await(const it of src){
-   let file=it.file;try{file??=await it.fh.getFile()}catch{continue}
-   const r={id:S.recs.length,root:ri,rootName:root.name,path:it.path,name:file.name,folder:it.path.includes('/')?it.path.slice(0,it.path.lastIndexOf('/')):'',
-    size:file.size,mtime:file.lastModified,fh:it.fh,parent:it.parent,file:root.ro?file:null,dec:null,emb:null,done:false};
-   r.shot=SHOT_RE.test(it.path);r.key=keyOf(r);r.app=(file.name.match(/^Screenshot_[\d_-]+_([A-Za-z][^.]*)\.\w+$/i)||[])[1]||'';
-   S.recs.push(r);S.byId.set(r.id,r);
-   if(++n%50===0){setProg(0,`Listing files… ${n}`);await null}
-  }
+  if(root.ro){root.files.forEach(f=>items.push({ri,file:f,path:f.webkitRelativePath.split('/').slice(1).join('/')}));continue}
+  for await(const it of walk(root.handle,'',S.opt.sub)){it.ri=ri;items.push(it);if(items.length%250===0){setProg(0,`Finding images… ${items.length.toLocaleString()} · ${secs()}`);await null}}
  }
- // cache
- await Promise.all(S.recs.map(async r=>{const c=await db.get('files',r.key);if(c){Object.assign(r,c,{emb:c.emb?new Float32Array(c.emb):null});r.done=!!r.emb}}));
+ if(!items.length){setProg(1,'No images found in that folder.');refresh(true);return}
+ // 2. read size/date, 16 at a time
+ const tot=items.length;let k=0,next=0;
+ const worker=async()=>{while(next<tot){const it=items[next++];
+   try{const file=it.file??await it.fh.getFile();const root=S.roots[it.ri];
+    const r={id:0,root:it.ri,rootName:root.name,path:it.path,name:file.name,folder:it.path.includes('/')?it.path.slice(0,it.path.lastIndexOf('/')):'',
+     size:file.size,mtime:file.lastModified,fh:it.fh,parent:it.parent,file:root.ro?file:null,dec:null,emb:null,done:false};
+    r.shot=SHOT_RE.test(it.path);r.key=keyOf(r);r.app=(file.name.match(/^Screenshot_[\d_-]+_([A-Za-z][^.]*)\.\w+$/i)||[])[1]||'';
+    it.r=r}catch{}
+   if(++k%100===0)setProg(k/tot*.5,`Reading file info ${k.toLocaleString()} of ${tot.toLocaleString()} · ${secs()}`)}};
+ await Promise.all(Array.from({length:16},worker));
+ for(const it of items)if(it.r){it.r.id=S.recs.length;S.recs.push(it.r);S.byId.set(it.r.id,it.r)}
+ // 3. saved progress, one pass
+ setProg(.5,`Loading saved progress for ${S.recs.length.toLocaleString()} images…`);await null;
+ const byKey=new Map(S.recs.map(r=>[r.key,r]));let got=0;
+ for(const [key,c] of await db.all('files')){const r=byKey.get(key);if(!r)continue;Object.assign(r,c,{emb:c.emb?new Float32Array(c.emb):null});r.done=!!r.emb;got++}
+ setProg(.5,`${S.recs.length.toLocaleString()} images · ${got.toLocaleString()} already analysed · ${secs()}`);
  fillFolderFilter();refresh(true);
- analyse();
+ }catch(err){setProg(null,'Scan stopped: '+(err&&err.message||err)+'. Go back and tap Scan & start again.');console.error(err);return}
+ analyse().catch(err=>{setProg(null,'Analysis stopped: '+(err&&err.message||err)+'. Reload to resume; finished images are kept.');console.error(err)});
 }
 async function fileOf(r){return r.file??await r.fh.getFile()}
 function persist(r){db.put('files',r.key,{w:r.w,h:r.h,emb:r.emb?Array.from(r.emb):null,hash:r.hash,mean:r.mean,sd:r.sd,sharp:r.sharp,faces:r.faces,text:r.text,dec:r.dec})}
@@ -370,8 +382,8 @@ let chain=Promise.resolve();onmessage=e=>{chain=chain.then(()=>handle(e.data))};
 `;
 const W={w:null,cb:new Map(),k:0,
  start(){if(DEMO){this.w=demoWorker();}else{const u=URL.createObjectURL(new Blob([WORKER],{type:'text/javascript'}));this.w=new Worker(u,{type:'module'})}
-  this.w.onmessage=e=>this.on(e.data);this.w.onerror=e=>{S.model='fail';setProg(null,'Model failed to start: '+(e.message||'worker error'))};
-  S.model='loading';this.w.postMessage({t:'init'});return new Promise(ok=>this.ready=ok)},
+  this.w.onmessage=e=>this.on(e.data);this.w.onerror=e=>{S.model='fail';setProg(null,'Image model could not start ('+(e.message||'worker error')+'). Swiping still works; smart sorting is off.');this.ready?.(false)};
+  S.model='loading';const p=new Promise(ok=>this.ready=ok);this.w.postMessage({t:'init'});return p},
  on(m){
   if(m.t==='load'){setProg(m.b?m.a/m.b:0,`Downloading image model ${(m.a/1e6).toFixed(0)} / ${(m.b/1e6).toFixed(0)} MB (one time)`)}
   else if(m.t==='ready'){S.model='ready';this.ready(true)}
@@ -398,7 +410,7 @@ async function analyse(){
  if(S.model!=='ready')S.recs.forEach(r=>r.done=true);
  S.recs.filter(r=>r.done&&!r.cat).forEach(classify);
  findDupes();learn(true);refresh();
- setProg(1,`${S.recs.length} images ready`);
+ if(S.model==='ready')setProg(1,`${S.recs.length.toLocaleString()} images ready`);
  if(S.opt.ocr)ocr();
 }
 function classify(r){
