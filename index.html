@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0e10">
+<title>Sift</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230d0e10%22/%3E%3Ccircle cx=%2224%22 cy=%2224%22 r=%224%22 fill=%22%23ff5a4f%22/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0d0e10;--pn:#17191d;--pn2:#21242a;--ln:#2c3038;--ink:#f3f2ee;--mut:#9a9ea6;--del:#ff5a4f;--keep:#2ccf7d;--prot:#f5b83d;--acc:#7aa7ff;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;background:var(--pn2);padding:10px 14px;min-height:44px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+select,input[type=text],input[type=number],input[type=search]{background:var(--pn2);border:1px solid var(--ln);border-radius:10px;padding:9px 10px;min-height:42px;font-size:16px}
+.hide{display:none!important}
+.mut{color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<style>
+#home{height:100%;overflow:auto;padding:max(20px,env(safe-area-inset-top)) 18px 40px}
+#home .wrap{max-width:560px;margin:0 auto}
+#home h1{font-size:44px;line-height:1.05;margin:8px 0 6px;letter-spacing:-.02em}
+#home h1 span{color:var(--del)}#home h1 b{color:var(--keep);font-weight:inherit}
+#home .lead{color:var(--mut);margin:0 0 22px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.folder{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--ln)}
+.folder:first-of-type{border-top:0}
+.folder .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folder button{min-height:38px;padding:6px 10px;font-size:14px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--ln)}
+.opt:first-of-type{border-top:0}
+.opt small{display:block;color:var(--mut);font-size:13px}
+.sw{appearance:none;width:48px;height:28px;border-radius:20px;background:var(--ln);position:relative;flex:none;cursor:pointer;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.15s}
+.sw:checked{background:var(--keep)}.sw:checked::after{left:23px}
+.big{width:100%;background:var(--ink);color:var(--bg);font-weight:700;font-size:17px;min-height:52px}
+.status{font-size:13px;padding:10px 12px;border-radius:10px;background:var(--pn2);margin-bottom:14px}
+.status.bad{background:#3a1d1b;color:#ffb4ae}.status.ok{background:#15301f;color:#a6ebc3}
+</style>
+<section id="home">
+ <div class="wrap">
+  <h1>Sift<span>.</span></h1>
+  <p class="lead">Scan a folder, let the on-phone model sort the junk from the keepers, then swipe. <span style="color:var(--del)">Left deletes</span>, <span style="color:var(--keep)">right keeps</span>. Nothing leaves your phone.</p>
+  <div id="cap" class="status">Checking what this browser can do…</div>
+  <div class="card">
+   <h2>Folders to scan</h2>
+   <div id="folders"><p class="mut" style="margin:0 0 6px">No folders yet. Screenshots usually live in <b>Pictures › Screenshots</b> or <b>DCIM › Screenshots</b>.</p></div>
+   <div class="row" style="margin-top:10px"><button id="addF">+ Add folder</button><label id="roWrap" class="hide"><button id="addRO" type="button">+ Add folder (view only)</button><input id="roInput" type="file" webkitdirectory multiple class="hide"></label></div>
+  </div>
+  <div class="card">
+   <h2>Options</h2>
+   <div class="opt"><div>Include subfolders<small>Skips any <code>_trash</code> folder</small></div><input type="checkbox" class="sw" id="oSub" checked></div>
+   <div class="opt"><div>Read text in screenshots<small>OCR, slower. Needed for "text contains" rules</small></div><input type="checkbox" class="sw" id="oOcr"></div>
+   <div class="opt"><div>When you commit deletes<small id="modeHint">Moved to a hidden <code>_trash</code> folder you empty later</small></div><select id="oMode"><option value="trash">Move to _trash</option><option value="perm">Delete permanently</option></select></div>
+  </div>
+  <button class="big" id="start" disabled>Scan &amp; start</button>
+  <p class="mut" style="font-size:13px;margin-top:14px">First run downloads the image model once (about 90 MB), then it is cached. <a href="#demo" id="demoLink" style="color:var(--acc)">Try a demo with sample images</a></p>
+ </div>
+</section>
+
+<!-- ============ TRIAGE ============ -->
+<style>
+#app{height:100%;display:grid;grid-template-rows:auto auto 1fr auto}
+#top{display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) 10px 6px}
+#top .brand{font-weight:800;font-size:18px;margin-right:2px}
+#top button{min-height:40px;padding:6px 11px;font-size:14px}
+#q{flex:1;min-height:40px;padding:6px 12px}
+#chips{display:flex;gap:6px;overflow-x:auto;padding:2px 10px 8px;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:36px;padding:6px 12px;border-radius:20px;font-size:14px;background:var(--pn)}
+.chip b{font-weight:600;color:var(--mut);margin-left:4px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}.chip[aria-pressed=true] b{color:inherit}
+#prog{height:3px;background:var(--pn);position:relative}
+#prog i{position:absolute;inset:0 auto 0 0;background:var(--acc);width:0;transition:width .3s}
+#progTxt{font-size:12px;color:var(--mut);padding:0 12px;min-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.cardx{position:absolute;inset:8px 10px;border-radius:18px;background:#000;overflow:hidden;will-change:transform;transition:transform .25s ease,opacity .25s}
+.cardx.drag{transition:none}
+.cardx img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;-webkit-user-drag:none}
+.cardx.under{transform:scale(.95);opacity:.5}
+.cardx.zoom{overflow:auto;touch-action:auto}
+.cardx.zoom img{width:auto;height:auto;max-width:none;object-fit:none;pointer-events:auto}
+.stamp{position:absolute;top:22px;padding:6px 14px;border:3px solid;border-radius:10px;font-weight:800;font-size:22px;opacity:0;letter-spacing:.04em}
+.stamp.d{right:22px;color:var(--del);transform:rotate(12deg)}.stamp.k{left:22px;color:var(--keep);transform:rotate(-12deg)}
+.badges{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.bd{background:rgba(13,14,16,.82);backdrop-filter:blur(6px);padding:5px 10px;border-radius:14px;font-size:13px}
+.bd.p{color:var(--prot)}.bd.del{color:var(--del)}.bd.keep{color:var(--keep)}.bd.rv{color:var(--acc)}
+#empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;color:var(--mut)}
+#empty b{display:block;font-size:22px;color:var(--ink);margin-bottom:6px}
+#info{position:absolute;left:10px;right:10px;top:8px;max-height:62%;overflow:auto;background:rgba(18,19,22,.94);backdrop-filter:blur(8px);border:1px solid var(--ln);border-radius:16px;padding:12px 14px;font-size:14px;z-index:5}
+#info dl{display:grid;grid-template-columns:7em 1fr;gap:4px 10px;margin:0}
+#info dt{color:var(--mut)}#info dd{margin:0;overflow-wrap:anywhere}
+#info .bar{height:6px;border-radius:3px;background:var(--acc);display:inline-block;vertical-align:middle;margin-right:6px}
+#info pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;background:var(--pn2);padding:8px;border-radius:8px;max-height:9em;overflow:auto;margin:4px 0 0}
+#bot{display:grid;grid-template-columns:1.3fr .8fr .8fr .8fr 1.3fr;gap:8px;padding:8px 10px max(10px,env(safe-area-inset-bottom))}
+#bot button{min-height:54px;font-weight:700;font-size:15px}
+#bDel{background:#3a1d1b;color:var(--del)}#bKeep{background:#143021;color:var(--keep)}
+</style>
+<section id="app" class="hide">
+ <div id="top">
+  <span class="brand">Sift</span>
+  <input id="q" type="search" placeholder="Find: gym physique, receipt, meme…" aria-label="Find images that look like">
+  <button id="bFilt" aria-label="Filters and rules">Filters</button>
+  <button id="bCommit" aria-label="Review deletions">Bin <b id="nDel">0</b></button>
+ </div>
+ <div>
+  <div id="chips" role="toolbar" aria-label="Queues"></div>
+  <div id="prog"><i></i></div>
+  <div id="progTxt"></div>
+ </div>
+ <div id="stage">
+  <div id="empty" class="hide"><div><b>Nothing here</b><span id="emptyTxt"></span></div></div>
+  <div id="info" class="hide"></div>
+ </div>
+ <div id="bot">
+  <button id="bDel" aria-label="Delete (left arrow)">✕ Delete</button>
+  <button id="bUndo" aria-label="Undo (Z)">Undo</button>
+  <button id="bSkip" aria-label="Skip (up arrow)">Skip</button>
+  <button id="bInfo" aria-label="Details (I)">Info</button>
+  <button id="bKeep" aria-label="Keep (right arrow)">Keep ✓</button>
+ </div>
+</section>
+
+<!-- ============ SHEETS ============ -->
+<style>
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{background:var(--pn);width:100%;max-width:680px;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px max(20px,env(safe-area-inset-bottom))}
+.sheet h2{font-size:20px;margin:0}
+.sheet h3{font-size:15px;margin:18px 0 8px}
+.shd{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;position:sticky;top:-16px;background:var(--pn);padding:6px 0;z-index:1}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fgrid label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.rule{background:var(--pn2);border-radius:14px;padding:12px;margin-bottom:10px;border:1px solid var(--ln)}
+.rule.off{opacity:.55}
+.rule .rh{display:flex;gap:8px;align-items:center}
+.rule .rh input[type=text]{flex:1;font-weight:600}
+.cond{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,1.3fr) 40px;gap:6px;margin-top:6px;align-items:center}
+.cond button,.rule .mini{min-height:40px;padding:4px 8px;background:var(--pn)}
+.rule .rf{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.rule .rf select{flex:1}
+@media(max-width:520px){.cond{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px}.cond .cv{grid-column:1/3}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.th{position:relative;aspect-ratio:3/4;background:#000;border-radius:10px;overflow:hidden;padding:0;min-height:0}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th span{position:absolute;left:4px;right:4px;bottom:4px;font-size:11px;background:rgba(0,0,0,.7);border-radius:6px;padding:2px 4px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.th.p{outline:2px solid var(--prot);outline-offset:-2px}
+.dlg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:20px}
+.dlg>div{background:var(--pn);border-radius:18px;padding:20px;max-width:380px;width:100%}
+.dlg p{margin:0 0 16px}
+.dlg .row button{flex:1}
+</style>
+<div id="sFilt" class="sheet hide" role="dialog" aria-label="Filters and rules"><div>
+ <div class="shd"><h2>Filters &amp; rules</h2><button id="fDone">Done</button></div>
+ <h3>Filter the queue</h3>
+ <div class="fgrid">
+  <label>Folder<select id="fFolder"></select></label>
+  <label>Category<select id="fCat"></select></label>
+  <label>Type<select id="fKind"><option value="">Any</option><option value="shot">Screenshots</option><option value="photo">Photos</option></select></label>
+  <label>Age<select id="fAge"><option value="0">Any</option><option value="-1">Last month</option><option value="3">Older than 3 months</option><option value="6">Older than 6 months</option><option value="12">Older than 1 year</option><option value="24">Older than 2 years</option></select></label>
+  <label>Order<select id="fSort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="big">Largest first</option><option value="conf">Most confident first</option></select></label>
+  <label>Skipped<button id="fUnskip" type="button">Bring back skipped</button></label>
+ </div>
+ <h3>Your rules <span class="mut" style="font-weight:400">· run top to bottom, first match wins</span></h3>
+ <div id="rules"></div>
+ <div class="row"><button id="rAdd">+ Add rule</button><button id="rReset" class="mini">Restore starter rules</button></div>
+ <p class="mut" style="font-size:13px">"Looks like" uses the image model, so you can write anything: <i>gym physique</i>, <i>food delivery app</i>, <i>baby photo</i>. Rules only suggest; nothing is deleted until you swipe or approve it in the bin.</p>
+</div></div>
+
+<div id="sBin" class="sheet hide" role="dialog" aria-label="Review deletions"><div>
+ <div class="shd"><h2 id="binH">Bin</h2><button id="binClose">Close</button></div>
+ <p class="mut" id="binHint" style="margin:0 0 10px">Tap an image to take it out of the bin.</p>
+ <div class="row" style="margin-bottom:12px"><button id="binAddSug">+ Add all suggested deletes</button></div>
+ <div id="binGrid" class="grid"></div>
+ <div id="binProg" class="mut" style="margin:12px 0 0;min-height:20px"></div>
+ <button class="big" id="binGo" style="margin-top:8px;background:var(--del);color:#fff">Delete</button>
+</div></div>
+
+<div id="dlg" class="dlg hide" role="alertdialog"><div><p id="dlgT"></p><div class="row"><button id="dlgN">Cancel</button><button id="dlgY" style="background:var(--del);color:#fff">Delete</button></div></div></div>
+
+<script type="module">
+{
+const TJS='https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js';
+const TESS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEMO=location.hash==='#demo';
+const IMG_RE=/\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+const SHOT_RE=/screenshot|screen_shot|scrnshot|screen shot|capture/i;
+
+/* ---------- categories (CLIP prompts) ---------- */
+const CATS={people:'People',physique:'Physique',chat:'Chat',receipt:'Receipt / payment',ticket:'Ticket / QR',document:'Document',social:'Social post',meme:'Meme',shopping:'Shopping',map:'Map',appui:'App screen',design:'Design / art',food:'Food',place:'Place',other:'Blank / blurry'};
+const LABELS=[
+['people','a photo of a person'],['people','a selfie of a person'],['people','a group photo of friends or family'],
+['physique','a shirtless muscular man'],['physique','a fitness physique photo of a man at the gym'],
+['chat','a screenshot of a chat conversation in a messaging app'],
+['receipt','a screenshot of a receipt, invoice or payment confirmation'],
+['ticket','a boarding pass, ticket or QR code'],
+['document','a photo or screenshot of a document with lots of text'],
+['social','a screenshot of a social media post'],['meme','a meme with a caption'],
+['shopping','a screenshot of an online shopping product page'],
+['map','a screenshot of a map or directions'],
+['appui','a screenshot of a phone app interface or settings screen'],
+['design','a screenshot of a design, illustration or artwork'],
+['food','a photo of food'],['place','a photo of a place, building or landscape'],
+['other','a blank, dark or blurry image']];
+const TH={loose:.21,normal:.24,strict:.27};
+
+/* ---------- tiny IndexedDB ---------- */
+const db={p:null,open(){return this.p??=new Promise((ok,no)=>{const r=indexedDB.open('sift',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files');r.result.createObjectStore('roots')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})},
+ async tx(st,mode,fn){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction(st,mode);const s=t.objectStore(st);const r=fn(s);t.oncomplete=()=>ok(r?.result);t.onerror=()=>no(t.error)})},
+ get(st,k){return DEMO?Promise.resolve():this.tx(st,'readonly',s=>s.get(k)).catch(()=>{})},
+ put(st,k,v){return DEMO?Promise.resolve():this.tx(st,'readwrite',s=>{s.put(v,k)}).catch(()=>{})},
+ del(st,k){return DEMO?Promise.resolve():this.tx(st,'readwrite',s=>{s.delete(k)}).catch(()=>{})},
+ all(st){return DEMO?Promise.resolve([]):this.open().then(d=>new Promise(ok=>{const out=[];const c=d.transaction(st).objectStore(st).openCursor();c.onsuccess=()=>{const x=c.result;if(x){out.push([x.key,x.value]);x.continue()}else ok(out)};c.onerror=()=>ok(out)})).catch(()=>[])}};
+const ls={get(k,d){try{const v=localStorage.getItem('sift.'+k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem('sift.'+k,JSON.stringify(v))}catch{}}};
+
+/* ---------- state ---------- */
+const S={roots:[],recs:[],byId:new Map(),view:'suggest',q:'',qEmb:null,f:{folder:'',cat:'',kind:'',age:0,sort:'new'},
+ rules:ls.get('rules',null),list:[],idx:0,curId:null,hist:[],skip:new Set(),labelEmb:null,phr:new Map(),phrWait:new Set(),
+ opt:ls.get('opt',{sub:true,ocr:false,mode:'trash'}),info:false,model:'idle',nDecSince:0,readonly:false};
+const STARTER=[
+ {id:'r1',name:'Keep codes, tickets & receipts',on:true,any:true,act:'keep',conds:[{f:'cat',op:'is',v:'receipt'},{f:'cat',op:'is',v:'ticket'},{f:'text',op:'has',v:'otp|verification code|receipt|invoice|booking|boarding'}]},
+ {id:'r2',name:'People & physique: review only',on:true,any:false,act:'review',conds:[{f:'person',op:'yes'}]},
+ {id:'r3',name:'Old app-screen screenshots',on:true,any:false,act:'del',conds:[{f:'kind',op:'shot'},{f:'cat',op:'is',v:'appui'},{f:'age',op:'gt',v:12}]},
+ {id:'r4',name:'Old memes & social posts',on:true,any:false,act:'del',conds:[{f:'kind',op:'shot'},{f:'cat',op:'is',v:'meme'},{f:'age',op:'gt',v:6}]}];
+if(!S.rules)S.rules=structuredClone(STARTER);
+
+/* ---------- capability check ---------- */
+const CAN_RW='showDirectoryPicker' in window;
+(function cap(){
+ const c=$('#cap');
+ if(DEMO){c.className='status ok';c.textContent='Demo mode: sample images held in memory. Nothing on your phone is touched.';return}
+ if(!window.isSecureContext){c.className='status bad';c.textContent='Open this page over https, or it cannot reach your folders.';return}
+ if(CAN_RW){c.className='status ok';c.textContent='This browser can open folders and delete files. Pick a folder to begin.'}
+ else{c.className='status bad';c.innerHTML='This browser can only <b>read</b> folders, not delete. You can still sort, then download a list of what to delete. Use Chrome on Android or a desktop for full access.';$('#addF').classList.add('hide');$('#roWrap').classList.remove('hide');S.readonly=true}
+})();
+
+/* ---------- home: folders ---------- */
+async function loadRoots(){
+ if(DEMO){S.roots=[{name:'Screenshots (demo)',handle:makeDemoFS(),perm:'granted'}];return drawRoots()}
+ for(const [k,h] of await db.all('roots')){let perm='prompt';try{perm=await h.queryPermission({mode:'readwrite'})}catch{}S.roots.push({name:h.name,handle:h,perm,key:k})}
+ drawRoots();
+}
+function drawRoots(){
+ const el=$('#folders');
+ if(!S.roots.length){$('#start').disabled=true;return}
+ el.innerHTML=S.roots.map((r,i)=>`<div class="folder"><span class="nm">📁 ${esc(r.name)}</span>${r.perm==='granted'?'<span class="mut" style="font-size:13px">ready</span>':`<button data-re="${i}">Allow</button>`}${DEMO?'':`<button data-rm="${i}" aria-label="Remove ${esc(r.name)}">Remove</button>`}</div>`).join('');
+ $('#start').disabled=false;
+}
+$('#folders').addEventListener('click',async e=>{
+ const re=e.target.dataset.re,rm=e.target.dataset.rm;
+ if(re!=null){const r=S.roots[re];try{r.perm=await r.handle.requestPermission({mode:'readwrite'})}catch{}drawRoots()}
+ if(rm!=null){const r=S.roots.splice(rm,1)[0];if(r.key)db.del('roots',r.key);drawRoots();if(!S.roots.length)$('#folders').innerHTML='<p class="mut" style="margin:0">No folders yet.</p>'}
+});
+$('#addF').onclick=async()=>{
+ try{const h=await window.showDirectoryPicker({id:'sift',mode:'readwrite',startIn:'pictures'});
+  for(const r of S.roots)if(await r.handle.isSameEntry?.(h))return;
+  const key=h.name+'-'+Date.now();await db.put('roots',key,h);S.roots.push({name:h.name,handle:h,perm:'granted',key});drawRoots()}
+ catch(err){if(err.name!=='AbortError')toast('Could not open that folder: '+err.message)}
+};
+$('#addRO').onclick=()=>$('#roInput').click();
+$('#roInput').onchange=e=>{const files=[...e.target.files].filter(f=>IMG_RE.test(f.name));if(!files.length)return;
+ const name=(files[0].webkitRelativePath||'Folder').split('/')[0];S.roots.push({name,files,perm:'granted',ro:true});drawRoots()};
+for(const [id,k] of [['#oSub','sub'],['#oOcr','ocr']]){$(id).checked=S.opt[k];$(id).onchange=e=>{S.opt[k]=e.target.checked;ls.set('opt',S.opt)}}
+$('#oMode').value=S.opt.mode;
+const modeHint=()=>$('#modeHint').innerHTML=S.opt.mode==='trash'?'Moved to a hidden <code>_trash</code> folder you empty later':'Gone for good. No undo after you commit';
+modeHint();$('#oMode').onchange=e=>{S.opt.mode=e.target.value;ls.set('opt',S.opt);modeHint()};
+$('#demoLink').onclick=e=>{e.preventDefault();location.hash='demo';location.reload()};
+$('#start').onclick=async()=>{
+ for(const r of S.roots)if(r.perm!=='granted'&&!r.ro){try{r.perm=await r.handle.requestPermission({mode:'readwrite'})}catch{}}
+ S.roots=S.roots.filter(r=>r.perm==='granted');if(!S.roots.length)return drawRoots();
+ $('#home').classList.add('hide');$('#app').classList.remove('hide');buildChips();startScan();
+};
+
+/* ---------- scanning ---------- */
+const keyOf=r=>`${r.root}/${r.path}|${r.size}|${r.mtime}`;
+async function* walk(dir,path,sub){
+ for await(const h of dir.values()){
+  if(h.kind==='directory'){if(sub&&!h.name.startsWith('_trash')&&!h.name.startsWith('.'))yield* walk(h,path+h.name+'/',sub)}
+  else if(IMG_RE.test(h.name))yield {fh:h,parent:dir,path:path+h.name};
+ }
+}
+async function startScan(){
+ setProg(0,'Listing files…');
+ let n=0;
+ for(const [ri,root] of S.roots.entries()){
+  const src=root.ro?root.files.map(f=>({file:f,path:f.webkitRelativePath.split('/').slice(1).join('/')})):walk(root.handle,'',S.opt.sub);
+  for await(const it of src){
+   let file=it.file;try{file??=await it.fh.getFile()}catch{continue}
+   const r={id:S.recs.length,root:ri,rootName:root.name,path:it.path,name:file.name,folder:it.path.includes('/')?it.path.slice(0,it.path.lastIndexOf('/')):'',
+    size:file.size,mtime:file.lastModified,fh:it.fh,parent:it.parent,file:root.ro?file:null,dec:null,emb:null,done:false};
+   r.shot=SHOT_RE.test(it.path);r.key=keyOf(r);r.app=(file.name.match(/^Screenshot_[\d_-]+_([A-Za-z][^.]*)\.\w+$/i)||[])[1]||'';
+   S.recs.push(r);S.byId.set(r.id,r);
+   if(++n%50===0){setProg(0,`Listing files… ${n}`);await null}
+  }
+ }
+ // cache
+ await Promise.all(S.recs.map(async r=>{const c=await db.get('files',r.key);if(c){Object.assign(r,c,{emb:c.emb?new Float32Array(c.emb):null});r.done=!!r.emb}}));
+ fillFolderFilter();refresh(true);
+ analyse();
+}
+async function fileOf(r){return r.file??await r.fh.getFile()}
+function persist(r){db.put('files',r.key,{w:r.w,h:r.h,emb:r.emb?Array.from(r.emb):null,hash:r.hash,mean:r.mean,sd:r.sd,sharp:r.sharp,faces:r.faces,text:r.text,dec:r.dec})}
+
+/* ---------- model worker ---------- */
+const WORKER=`
+import {AutoProcessor,AutoTokenizer,CLIPVisionModelWithProjection,CLIPTextModelWithProjection,RawImage,env} from '${TJS}';
+env.allowLocalModels=false;
+const ID='Xenova/clip-vit-base-patch32';
+let proc,vis,tok,txt;const seen={};
+const pc=p=>{if(p.status==='progress'){seen[p.file]=[p.loaded,p.total];let a=0,b=0;for(const k in seen){a+=seen[k][0];b+=seen[k][1]}postMessage({t:'load',a,b})}};
+const norm=v=>{let s=0;for(let i=0;i<v.length;i++)s+=v[i]*v[i];s=Math.sqrt(s)||1;const o=new Float32Array(v.length);for(let i=0;i<v.length;i++)o[i]=v[i]/s;return o};
+let fd=null;try{if(self.FaceDetector)fd=new FaceDetector({fastMode:true,maxDetectedFaces:4})}catch{}
+function gray(bmp,w,h){const c=new OffscreenCanvas(w,h);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bmp,0,0,w,h);const d=x.getImageData(0,0,w,h).data;const g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];return g}
+function feats(bmp){
+ const h9=gray(bmp,9,8);let a=0,b=0;for(let y=0;y<8;y++)for(let x=0;x<8;x++){const bit=h9[y*9+x]>h9[y*9+x+1]?1:0;const i=y*8+x;if(i<32)a=(a|(bit<<i))>>>0;else b=(b|(bit<<(i-32)))>>>0}
+ const N=96,g=gray(bmp,N,N);let m=0;for(const v of g)m+=v;m/=g.length;let s=0;for(const v of g)s+=(v-m)**2;const sd=Math.sqrt(s/g.length);
+ let lm=0,lv=0,n=0;for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const L=4*g[y*N+x]-g[y*N+x-1]-g[y*N+x+1]-g[(y-1)*N+x]-g[(y+1)*N+x];lm+=L;lv+=L*L;n++}
+ lm/=n;return {hash:[a,b],mean:m,sd,sharp:Math.sqrt(lv/n-lm*lm)};
+}
+async function handle(m){
+ if(m.t==='init'){try{
+   proc=await AutoProcessor.from_pretrained(ID,{progress_callback:pc});
+   tok=await AutoTokenizer.from_pretrained(ID,{progress_callback:pc});
+   vis=await CLIPVisionModelWithProjection.from_pretrained(ID,{dtype:'q8',device:'wasm',progress_callback:pc});
+   txt=await CLIPTextModelWithProjection.from_pretrained(ID,{dtype:'q8',device:'wasm',progress_callback:pc});
+   postMessage({t:'ready'})}catch(e){postMessage({t:'fail',msg:String(e&&e.message||e)})}return}
+ if(m.t==='text'){try{const ti=tok(m.texts,{padding:true,truncation:true});const {text_embeds:te}=await txt(ti);const d=te.dims[1];
+   postMessage({t:'text',key:m.key,embs:m.texts.map((_,i)=>norm(te.data.slice(i*d,(i+1)*d)))})}catch(e){postMessage({t:'text',key:m.key,err:String(e)})}return}
+ if(m.t==='img'){let bmp;try{
+   bmp=await createImageBitmap(m.file);const w=bmp.width,h=bmp.height;const f=feats(bmp);
+   let faces=null;if(fd){try{faces=(await fd.detect(bmp)).length}catch{}}
+   const sc=Math.min(1,320/Math.min(w,h)),cw=Math.max(1,Math.round(w*sc)),ch=Math.max(1,Math.round(h*sc));
+   const c=new OffscreenCanvas(cw,ch);const x=c.getContext('2d');x.drawImage(bmp,0,0,cw,ch);
+   const img=new RawImage(x.getImageData(0,0,cw,ch).data,cw,ch,4);
+   const {image_embeds:ie}=await vis(await proc(img));
+   postMessage({t:'img',id:m.id,w,h,emb:norm(ie.data),faces,...f})
+  }catch(e){postMessage({t:'img',id:m.id,err:String(e&&e.message||e)})}finally{bmp&&bmp.close()}}
+}
+let chain=Promise.resolve();onmessage=e=>{chain=chain.then(()=>handle(e.data))};
+`;
+const W={w:null,cb:new Map(),k:0,
+ start(){if(DEMO){this.w=demoWorker();}else{const u=URL.createObjectURL(new Blob([WORKER],{type:'text/javascript'}));this.w=new Worker(u,{type:'module'})}
+  this.w.onmessage=e=>this.on(e.data);this.w.onerror=e=>{S.model='fail';setProg(null,'Model failed to start: '+(e.message||'worker error'))};
+  S.model='loading';this.w.postMessage({t:'init'});return new Promise(ok=>this.ready=ok)},
+ on(m){
+  if(m.t==='load'){setProg(m.b?m.a/m.b:0,`Downloading image model ${(m.a/1e6).toFixed(0)} / ${(m.b/1e6).toFixed(0)} MB (one time)`)}
+  else if(m.t==='ready'){S.model='ready';this.ready(true)}
+  else if(m.t==='fail'){S.model='fail';setProg(null,'Image model could not load: '+m.msg+'. Swiping still works; smart sorting is off.');this.ready(false)}
+  else{const f=this.cb.get(m.t==='img'?'i'+m.id:'t'+m.key);if(f){this.cb.delete(m.t==='img'?'i'+m.id:'t'+m.key);f(m)}}},
+ img(id,file){return new Promise(ok=>{this.cb.set('i'+id,ok);this.w.postMessage({t:'img',id,file})})},
+ text(texts){const key=++this.k;return new Promise(ok=>{this.cb.set('t'+key,ok);this.w.postMessage({t:'text',key,texts})})}};
+
+async function analyse(){
+ const ok=await W.start();
+ if(ok){const r=await W.text(LABELS.map(l=>l[1]));if(r.embs){S.labelEmb=r.embs;S.recs.forEach(classify)}}
+ await loadPhrases();
+ const todo=S.recs.filter(r=>!r.done).sort((a,b)=>b.mtime-a.mtime);
+ const t0=Date.now();let k=0;
+ for(const r of todo){
+  if(S.model!=='ready')break;
+  const m=await W.img(r.id,await fileOf(r).catch(()=>null));
+  if(!m.err){Object.assign(r,{w:m.w,h:m.h,emb:m.emb,hash:m.hash,mean:m.mean,sd:m.sd,sharp:m.sharp,faces:m.faces});r.done=true;classify(r);persist(r)}
+  else{r.done=true;r.bad=m.err}
+  k++;const per=(Date.now()-t0)/k,left=Math.round(per*(todo.length-k)/60000);
+  setProg(k/todo.length,`Analysed ${k} of ${todo.length}${left>0?` · about ${left} min left`:''} · you can swipe while this runs`);
+  if(k%12===0)refresh();
+ }
+ if(S.model!=='ready')S.recs.forEach(r=>r.done=true);
+ S.recs.filter(r=>r.done&&!r.cat).forEach(classify);
+ findDupes();learn(true);refresh();
+ setProg(1,`${S.recs.length} images ready`);
+ if(S.opt.ocr)ocr();
+}
+function classify(r){
+ if(!r.emb||!S.labelEmb)return;
+ const lg=S.labelEmb.map(e=>100*dot(e,r.emb));const mx=Math.max(...lg);const ex=lg.map(v=>Math.exp(v-mx));const sum=ex.reduce((a,b)=>a+b,0);
+ const p={};LABELS.forEach(([c],i)=>p[c]=(p[c]||0)+ex[i]/sum);
+ r.p=p;r.cat=Object.keys(p).sort((a,b)=>p[b]-p[a])[0];
+ if(!SHOT_RE.test(r.path)&&r.w)r.shot=isPhoneShot(r)||(['chat','social','meme','shopping','map','appui','receipt'].includes(r.cat)&&p[r.cat]>.5);
+ r.prot=(p.people||0)>=.3||(p.physique||0)>=.3||r.faces>0;
+ r.junk=(r.sd<6&&(r.mean<20||r.mean>235))||(!r.shot&&r.sharp<4);
+}
+const dot=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s};
+function isPhoneShot(r){const a=r.h/r.w;return !r.faces&&r.w>=640&&(Math.abs(a-2.0)<.25||Math.abs(a-2.17)<.06||Math.abs(a-2.22)<.06)&&/\.png$/i.test(r.name)}
+
+/* ---------- duplicates ---------- */
+const pop=x=>{x-=(x>>>1)&0x55555555;x=(x&0x33333333)+((x>>>2)&0x33333333);return(((x+(x>>>4))&0x0f0f0f0f)*0x01010101)>>>24};
+function findDupes(){
+ const rs=S.recs.filter(r=>r.hash&&!r.gone).sort((a,b)=>a.mtime-b.mtime);
+ rs.forEach(r=>{r.grp=null;r.dupOf=null});
+ let g=0;
+ for(let i=0;i<rs.length;i++)for(let j=i+1;j<Math.min(rs.length,i+40);j++){
+  const a=rs[i],b=rs[j];const hd=pop(a.hash[0]^b.hash[0])+pop(a.hash[1]^b.hash[1]);
+  if(hd<=5||(a.emb&&b.emb&&dot(a.emb,b.emb)>=.965)){const id=a.grp??b.grp??++g;a.grp=b.grp=id}
+ }
+ const groups={};rs.forEach(r=>{if(r.grp)(groups[r.grp]??=[]).push(r)});
+ for(const k in groups){const m=groups[k];const best=m.slice().sort((a,b)=>(b.w*b.h-a.w*a.h)||(b.size-a.size)||(b.mtime-a.mtime))[0];m.forEach(r=>{r.dupN=m.length;r.dupOf=r===best?null:best.name;r.best=r===best})}
+}
+
+/* ---------- learning from your swipes ---------- */
+let learnT=null;
+function learn(now){
+ if(!now&&++S.nDecSince<8)return;S.nDecSince=0;
+ const D=S.recs.filter(r=>r.emb&&(r.dec==='keep'||r.dec==='del'));
+ if(D.length<20){S.recs.forEach(r=>r.lk=null);return}
+ clearTimeout(learnT);let i=0;const R=S.recs;
+ const step=()=>{const end=Math.min(R.length,i+150);for(;i<end;i++){const r=R[i];if(!r.emb||r.dec){r.lk=null;continue}
+   const nn=D.map(d=>[dot(d.emb,r.emb),d.dec]).sort((a,b)=>b[0]-a[0]).slice(0,7);
+   let k=0,t=0;for(const [s,dd] of nn){const w=Math.max(0,s-.5);t+=w;if(dd==='keep')k+=w}
+   r.lk=t>0?k/t:null;r.lkSim=nn[0]?.[0]??0}
+  if(i<R.length)learnT=setTimeout(step,0);else refresh()};
+ step();
+}
+
+/* ---------- suggestions & rules ---------- */
+const ageM=r=>(Date.now()-r.mtime)/2.63e9;
+function phraseList(){const s=new Set();for(const ru of S.rules)if(ru.on)for(const c of ru.conds)if(c.f==='clip'&&c.v?.trim())s.add(c.v.trim().toLowerCase());return [...s]}
+async function loadPhrases(extra){
+ if(S.model!=='ready')return;
+ const need=[...phraseList(),...(extra||[])].filter(p=>!S.phr.has(p)&&!S.phrWait.has(p));
+ if(!need.length)return;need.forEach(p=>S.phrWait.add(p));
+ const r=await W.text(need);need.forEach((p,i)=>{S.phrWait.delete(p);if(r.embs)S.phr.set(p,r.embs[i])});
+}
+function test(c,r){
+ switch(c.f){
+  case 'clip':{const e=S.phr.get((c.v||'').trim().toLowerCase());return !!(e&&r.emb&&dot(e,r.emb)>=TH[c.op||'normal'])}
+  case 'cat':return r.cat?(c.op==='not')!==(r.cat===c.v):false;
+  case 'text':{if(c.op==='none')return r.text!=null&&r.text.replace(/\W/g,'').length<12;if(r.text==null||!c.v)return false;try{return new RegExp(c.v,'i').test(r.text)}catch{return r.text.toLowerCase().includes(c.v.toLowerCase())}}
+  case 'name':return !!c.v&&r.name.toLowerCase().includes(c.v.toLowerCase());
+  case 'folder':return !!c.v&&(r.rootName+'/'+r.folder).toLowerCase().includes(c.v.toLowerCase());
+  case 'age':return c.op==='gt'?ageM(r)>+c.v:ageM(r)<+c.v;
+  case 'size':return c.op==='lt'?r.size<c.v*1024:r.size>c.v*1024;
+  case 'kind':return c.op==='shot'?!!r.shot:!r.shot;
+  case 'person':return r.done&&(c.op==='yes'?!!r.prot:!r.prot);
+  case 'dup':return r.done&&(c.op==='yes'?!!r.dupOf:!r.dupOf);
+  case 'junk':return !!r.junk;
+ }return false}
+function suggest(r){
+ for(const ru of S.rules){if(!ru.on||!ru.conds.length)continue;
+  const hit=ru.any?ru.conds.some(c=>test(c,r)):ru.conds.every(c=>test(c,r));
+  if(hit)return {a:ru.act,why:'Rule: '+ru.name,c:.9}}
+ if(r.prot)return {a:'review',why:r.faces?'Has a face':'Looks like '+(r.p.physique>r.p.people?'a physique shot':'a person'),c:.8};
+ if(r.junk)return {a:'del',why:'Blank, dark or blurry',c:.85};
+ if(r.dupOf)return {a:'del',why:'Near-duplicate of '+r.dupOf,c:.8};
+ if(r.lk!=null&&r.lkSim>.8){if(r.lk<.2)return {a:'del',why:'You deleted similar ones',c:1-r.lk};if(r.lk>.8)return {a:'keep',why:'You kept similar ones',c:r.lk}}
+ if(r.shot&&r.cat&&['meme','social','appui','shopping'].includes(r.cat)&&ageM(r)>3&&r.p[r.cat]>.45)return {a:'del',why:`Old ${CATS[r.cat].toLowerCase()} screenshot`,c:r.p[r.cat]*.7};
+ return null}
+
+/* ---------- queue ---------- */
+const VIEWS=[['suggest','Suggested delete'],['review','Review'],['dupes','Duplicates'],['people','People & physique'],['all','All unsorted'],['kept','Kept']];
+function inView(r,v){
+ if(r.gone)return false;
+ if(v==='kept')return r.dec==='keep';
+ if(r.dec||S.skip.has(r.id))return false;
+ const s=r.sug;
+ if(v==='all')return s?.a!=='hide';
+ if(v==='suggest')return s?.a==='del';
+ if(v==='review')return s?.a==='review';
+ if(v==='dupes')return !!r.grp&&s?.a!=='hide';
+ if(v==='people')return !!r.prot;
+ return false}
+function passF(r){const f=S.f;
+ if(f.folder&&(r.rootName+'/'+r.folder)!==f.folder)return false;
+ if(f.cat&&r.cat!==f.cat)return false;
+ if(f.kind&&(f.kind==='shot')!==!!r.shot)return false;
+ if(f.age==-1&&ageM(r)>1)return false;if(f.age>0&&ageM(r)<f.age)return false;
+ if(S.qEmb){if(!r.emb)return false;r.qs=dot(S.qEmb,r.emb);if(r.qs<.22)return false}
+ return true}
+function buildList(){
+ S.recs.forEach(r=>r.sug=suggest(r));
+ let L=S.recs.filter(r=>inView(r,S.view)&&passF(r));
+ const so=S.f.sort;
+ if(S.qEmb)L.sort((a,b)=>b.qs-a.qs);
+ else if(S.view==='dupes')L.sort((a,b)=>(a.grp-b.grp)||(b.best-a.best));
+ else if(so==='old')L.sort((a,b)=>a.mtime-b.mtime);
+ else if(so==='big')L.sort((a,b)=>b.size-a.size);
+ else if(so==='conf')L.sort((a,b)=>(b.sug?.c||0)-(a.sug?.c||0));
+ else L.sort((a,b)=>b.mtime-a.mtime);
+ return L}
+let refT=0;
+function refresh(force){
+ const now=Date.now();if(!force&&now-refT<700){clearTimeout(refresh.t);refresh.t=setTimeout(()=>refresh(true),700);return}refT=now;
+ S.list=buildList();
+ const counts={};for(const [v] of VIEWS)counts[v]=0;
+ for(const r of S.recs)for(const [v] of VIEWS)if(inView(r,v))counts[v]++;
+ for(const [v] of VIEWS){const b=document.querySelector(`[data-v="${v}"] b`);if(b)b.textContent=counts[v]}
+ $('#nDel').textContent=S.recs.filter(r=>r.dec==='del'&&!r.gone).length;
+ const cur=S.byId.get(S.curId);
+ if(!cur||((cur.gone||(cur.dec&&S.view!=='kept'))&&!stage.locked)){S.idx=Math.min(S.idx,Math.max(0,S.list.length-1));show(S.list[S.idx]?.id??null)}
+ else{S.idx=Math.max(0,S.list.indexOf(cur));preload();if(S.info)drawInfo()}
+}
+function buildChips(){
+ $('#chips').innerHTML=VIEWS.map(([v,l])=>`<button class="chip" data-v="${v}" aria-pressed="${v===S.view}">${l}<b>0</b></button>`).join('');
+}
+$('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;S.view=b.dataset.v;document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));S.idx=0;S.curId=null;refresh(true)};
+
+/* ---------- viewer ---------- */
+const stage=$('#stage');const urls=new Map();
+async function url(r){if(urls.has(r.id))return urls.get(r.id);const p=fileOf(r).then(f=>URL.createObjectURL(f)).catch(()=>'');urls.set(r.id,p);return p}
+function preload(){
+ const keep=new Set();for(let i=S.idx-1;i<=S.idx+3;i++){const r=S.list[i];if(r){keep.add(r.id);url(r)}}
+ if(S.curId!=null)keep.add(S.curId);
+ for(const [id,p] of urls)if(!keep.has(id)&&urls.size>8){urls.delete(id);p.then(u=>u&&setTimeout(()=>URL.revokeObjectURL(u),2000))}
+}
+let card=null,under=null;
+async function show(id){
+ S.curId=id;const r=S.byId.get(id);
+ card?.remove();under?.remove();card=under=null;
+ $('#empty').classList.toggle('hide',!!r);
+ if(!r){$('#emptyTxt').textContent=emptyMsg();$('#info').classList.add('hide');return}
+ const nx=S.list[S.idx+1];
+ if(nx){under=mk(nx,true)}
+ card=mk(r,false);bindSwipe(card,r);preload();drawInfo();
+}
+function emptyMsg(){
+ if(!S.recs.length)return ' No images found in the chosen folders.';
+ const busy=S.recs.some(r=>!r.done)&&S.model==='ready';
+ if(S.q)return ' No images match that search.';
+ if(S.view==='suggest')return busy?' Still analysing. Suggestions appear as images are processed.':' No suggested deletes left. Try Review or All unsorted.';
+ return ' This queue is clear.'}
+function mk(r,isUnder){
+ const el=document.createElement('div');el.className='cardx'+(isUnder?' under':'');
+ const s=r.sug,b=[];
+ if(r.prot)b.push(`<span class="bd p">● ${r.p&&r.p.physique>r.p.people?'Physique':'Person'}</span>`);
+ if(s)b.push(`<span class="bd ${s.a==='del'?'del':s.a==='keep'?'keep':'rv'}">${s.a==='del'?'Suggest delete':s.a==='keep'?'Suggest keep':s.a==='hide'?'Hidden':'Review'} · ${esc(s.why)}</span>`);
+ if(r.dupN)b.push(`<span class="bd">${r.best?'Best of':'1 of'} ${r.dupN} similar</span>`);
+ if(r.dec)b.push(`<span class="bd ${r.dec}">${r.dec==='del'?'In bin':'Kept'}</span>`);
+ if(S.qEmb&&r.qs)b.push(`<span class="bd">Match ${Math.round((r.qs-.15)*500)}%</span>`);
+ if(!r.done)b.push('<span class="bd">Analysing…</span>');
+ el.innerHTML=`<img alt="${esc(r.name)}"><span class="stamp d">DELETE</span><span class="stamp k">KEEP</span><div class="badges">${b.join('')}</div>`;
+ url(r).then(u=>{if(u)el.querySelector('img').src=u});
+ stage.insertBefore(el,$('#info'));return el}
+const fmtB=n=>n>1e6?(n/1e6).toFixed(1)+' MB':Math.round(n/1e3)+' KB';
+const fmtD=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+function drawInfo(){
+ const el=$('#info'),r=S.byId.get(S.curId);el.classList.toggle('hide',!S.info||!r);if(!S.info||!r)return;
+ const top=r.p?Object.entries(r.p).sort((a,b)=>b[1]-a[1]).slice(0,3):[];
+ el.innerHTML=`<dl><dt>File</dt><dd>${esc(r.name)}</dd><dt>Folder</dt><dd>${esc(r.rootName+(r.folder?'/'+r.folder:''))}</dd><dt>Date</dt><dd>${fmtD(r.mtime)}</dd>${r.app?`<dt>App</dt><dd>${esc(r.app)}</dd>`:''}
+ <dt>Size</dt><dd>${fmtB(r.size)}${r.w?` · ${r.w}×${r.h}`:''} · ${r.shot?'Screenshot':'Photo'}</dd>
+ <dt>Looks like</dt><dd>${top.length?top.map(([c,p])=>`<div><span class="bar" style="width:${Math.max(4,p*80)}px"></span>${esc(CATS[c])} ${Math.round(p*100)}%</div>`).join(''):'<span class="mut">Not analysed yet</span>'}</dd>
+ ${r.faces!=null?`<dt>Faces</dt><dd>${r.faces}</dd>`:''}
+ <dt>Suggestion</dt><dd>${r.sug?esc(r.sug.why):'<span class="mut">None</span>'}</dd>
+ ${r.lk!=null?`<dt>Your pattern</dt><dd>${Math.round(r.lk*100)}% like things you kept</dd>`:''}
+ ${r.dupN?`<dt>Similar</dt><dd>${r.dupN} in group${r.dupOf?' · best is '+esc(r.dupOf):' · this is the best one'}</dd>`:''}
+ ${r.text!=null?`<dt>Text</dt><dd><pre>${esc(r.text.trim().slice(0,600))||'<span class="mut">none found</span>'}</pre></dd>`:''}</dl>`}
+
+/* swipe */
+function bindSwipe(el,r){
+ let x0=0,y0=0,dx=0,dy=0,on=false,t0=0,lastTap=0;
+ el.onpointerdown=e=>{if(el.classList.contains('zoom'))return;on=true;x0=e.clientX;y0=e.clientY;dx=dy=0;t0=Date.now();el.setPointerCapture(e.pointerId);el.classList.add('drag')};
+ el.onpointermove=e=>{if(!on)return;dx=e.clientX-x0;dy=e.clientY-y0;
+  el.style.transform=`translate(${dx}px,${dy*.25}px) rotate(${dx/22}deg)`;
+  el.querySelector('.stamp.d').style.opacity=Math.max(0,-dx/110);el.querySelector('.stamp.k').style.opacity=Math.max(0,dx/110)};
+ el.onpointerup=el.onpointercancel=e=>{if(!on)return;on=false;el.classList.remove('drag');
+  const w=stage.clientWidth,v=Math.abs(dx)/Math.max(1,Date.now()-t0);
+  if(Math.abs(dx)>w*.28||(v>.6&&Math.abs(dx)>40))return decide(dx<0?'del':'keep');
+  if(dy<-w*.3&&Math.abs(dx)<60)return skip();
+  el.style.transform='';el.querySelectorAll('.stamp').forEach(s=>s.style.opacity=0);
+  if(Math.abs(dx)<6&&Math.abs(dy)<6){const n=Date.now();if(n-lastTap<320)toggleZoom();lastTap=n}};
+ el.ondblclick=toggleZoom;
+}
+function toggleZoom(){if(!card)return;const z=card.classList.toggle('zoom');stage.style.touchAction=z?'auto':'none';if(!z){card.scrollTo(0,0)}else{const i=card.querySelector('img');card.scrollTo((i.naturalWidth-card.clientWidth)/2,(i.naturalHeight-card.clientHeight)/2)}}
+function fly(dir){return new Promise(ok=>{if(!card)return ok();const c=card;c.classList.remove('drag');c.style.transform=`translate(${dir*140}%,0) rotate(${dir*18}deg)`;c.style.opacity=0;setTimeout(()=>{c.remove();ok()},220)})}
+async function decide(a){
+ const r=S.byId.get(S.curId);if(!r||stage.locked)return;
+ if(a==='del'&&r.prot&&!(await confirmDlg(`This looks like ${r.p&&r.p.physique>r.p.people?'a physique shot':'it has a person in it'}. Put it in the bin anyway?`))){card.style.transform='';card.querySelectorAll('.stamp').forEach(s=>s.style.opacity=0);return}
+ stage.locked=true;
+ S.hist.push({id:r.id,prev:r.dec,skip:false});if(S.hist.length>500)S.hist.shift();
+ r.dec=a;persist(r);
+ await fly(a==='del'?-1:1);stage.locked=false;card=null;
+ learn();next();
+}
+async function skip(){const r=S.byId.get(S.curId);if(!r)return;S.hist.push({id:r.id,prev:r.dec,skip:true});S.skip.add(r.id);await fly(0);card=null;next()}
+function next(){
+ const old=S.idx;S.list=buildList();
+ S.idx=S.view==='kept'?Math.min(old+1,S.list.length-1):Math.min(old,S.list.length-1);
+ show(S.list[Math.max(0,S.idx)]?.id??null);refresh(true);
+}
+function undo(){
+ const h=S.hist.pop();if(!h)return toast('Nothing to undo');
+ const r=S.byId.get(h.id);if(h.skip)S.skip.delete(h.id);else{r.dec=h.prev;persist(r)}
+ S.list=buildList();const i=S.list.indexOf(r);S.idx=Math.max(0,i);show(i>=0?r.id:r.id);refresh(true);
+}
+$('#bDel').onclick=()=>decide('del');$('#bKeep').onclick=()=>decide('keep');$('#bSkip').onclick=skip;$('#bUndo').onclick=undo;
+$('#bInfo').onclick=()=>{S.info=!S.info;drawInfo()};
+addEventListener('keydown',e=>{
+ if($('#app').classList.contains('hide')||e.target.matches('input,select,textarea')||!$('#sFilt').classList.contains('hide')||!$('#sBin').classList.contains('hide')||!$('#dlg').classList.contains('hide'))return;
+ const k=e.key;if(k==='ArrowLeft'||k==='d')decide('del');else if(k==='ArrowRight'||k==='k')decide('keep');else if(k==='ArrowUp'||k==='s')skip();
+ else if(k==='z'||k==='Backspace')undo();else if(k==='i')$('#bInfo').click();else if(k==='f')openFilt();else if(k===' '){e.preventDefault();toggleZoom()}else return;
+ e.preventDefault()});
+
+/* search */
+let qT;$('#q').addEventListener('input',e=>{clearTimeout(qT);qT=setTimeout(async()=>{const q=e.target.value.trim().toLowerCase();S.q=q;
+ if(!q){S.qEmb=null;S.idx=0;S.curId=null;return refresh(true)}
+ if(S.model!=='ready'){toast('Search needs the image model; it is still loading');return}
+ await loadPhrases(['a photo of '+q]);S.qEmb=S.phr.get('a photo of '+q)||null;S.idx=0;S.curId=null;refresh(true)},350)});
+
+/* ---------- filters & rules sheet ---------- */
+function fillFolderFilter(){const fs=[...new Set(S.recs.map(r=>r.rootName+'/'+r.folder))].sort();
+ $('#fFolder').innerHTML='<option value="">All folders</option>'+fs.map(f=>`<option value="${esc(f)}">${esc(f.replace(/\/$/,''))}</option>`).join('');
+ $('#fCat').innerHTML='<option value="">Any</option>'+Object.entries(CATS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}
+function openFilt(){$('#sFilt').classList.remove('hide');drawRules()}
+$('#bFilt').onclick=openFilt;
+$('#fDone').onclick=()=>{$('#sFilt').classList.add('hide');saveRules();S.idx=0;S.curId=null;refresh(true)};
+$('#sFilt').onclick=e=>{if(e.target.id==='sFilt')$('#fDone').click()};
+for(const [id,k] of [['#fFolder','folder'],['#fCat','cat'],['#fKind','kind'],['#fAge','age'],['#fSort','sort']])$(id).onchange=e=>{S.f[k]=k==='age'?+e.target.value:e.target.value};
+$('#fUnskip').onclick=()=>{const n=S.skip.size;S.skip.clear();toast(n?`${n} skipped images are back in the queue`:'Nothing was skipped')};
+const FIELDS={
+ clip:{l:'Looks like',ops:[['loose','loosely'],['normal','clearly'],['strict','strongly']],v:'text',ph:'gym physique'},
+ cat:{l:'Category',ops:[['is','is'],['not','is not']],v:'cat'},
+ text:{l:'Text in image',ops:[['has','contains'],['none','has no text']],v:'text',ph:'otp|receipt'},
+ name:{l:'File name',ops:[['has','contains']],v:'text',ph:'Instagram'},
+ folder:{l:'Folder',ops:[['has','contains']],v:'text',ph:'WhatsApp'},
+ age:{l:'Age (months)',ops:[['gt','older than'],['lt','newer than']],v:'num'},
+ size:{l:'Size (KB)',ops:[['lt','under'],['gt','over']],v:'num'},
+ kind:{l:'Type',ops:[['shot','screenshot'],['photo','photo']]},
+ person:{l:'Person / physique',ops:[['yes','present'],['no','absent']]},
+ dup:{l:'Duplicate',ops:[['yes','is a duplicate'],['no','not a duplicate']]},
+ junk:{l:'Blank or blurry',ops:[['yes','yes']]}};
+const ACTS=[['del','Suggest delete'],['keep','Suggest keep'],['review','Send to Review'],['hide','Hide from queues']];
+const opt=(arr,sel)=>arr.map(([v,l])=>`<option value="${v}"${v==sel?' selected':''}>${esc(l)}</option>`).join('');
+function drawRules(){
+ $('#rules').innerHTML=S.rules.map((ru,i)=>`<div class="rule${ru.on?'':' off'}" data-i="${i}">
+  <div class="rh"><input type="checkbox" class="sw" data-k="on"${ru.on?' checked':''} aria-label="Rule on"><input type="text" data-k="name" value="${esc(ru.name)}" aria-label="Rule name"></div>
+  <div class="mut" style="font-size:13px;margin-top:8px">If <select data-k="any" style="min-height:34px;padding:2px 6px;font-size:14px"><option value="0"${ru.any?'':' selected'}>all</option><option value="1"${ru.any?' selected':''}>any</option></select> of these match:</div>
+  ${ru.conds.map((c,j)=>{const F=FIELDS[c.f];const val=F.v==='cat'?`<select class="cv" data-c="${j}" data-ck="v">${opt(Object.entries(CATS),c.v)}</select>`:F.v?`<input class="cv" data-c="${j}" data-ck="v" type="${F.v==='num'?'number':'text'}" value="${esc(c.v??'')}" placeholder="${esc(F.ph||'')}">`:'<span class="cv"></span>';
+   return `<div class="cond"><select data-c="${j}" data-ck="f">${opt(Object.entries(FIELDS).map(([k,x])=>[k,x.l]),c.f)}</select><select data-c="${j}" data-ck="op">${opt(F.ops,c.op)}</select>${val}<button data-c="${j}" data-ck="x" aria-label="Remove condition">✕</button></div>`}).join('')}
+  <div class="rf"><button class="mini" data-k="addc">+ Condition</button><span class="mut">then</span><select data-k="act">${opt(ACTS,ru.act)}</select></div>
+  <div class="rf"><button class="mini" data-k="up" aria-label="Move up">↑</button><button class="mini" data-k="dn" aria-label="Move down">↓</button><button class="mini" data-k="rm" style="margin-left:auto;color:var(--del)">Delete rule</button></div>
+ </div>`).join('')||'<p class="mut">No rules. Add one below.</p>'}
+$('#rules').addEventListener('change',e=>ruleEdit(e,true));
+$('#rules').addEventListener('click',e=>{if(e.target.tagName==='BUTTON')ruleEdit(e,false)});
+$('#rules').addEventListener('input',e=>{if(e.target.matches('input[type=text],input[type=number]'))ruleEdit(e,false,true)});
+function ruleEdit(e,chg,typing){
+ const t=e.target,box=t.closest('.rule');if(!box)return;const i=+box.dataset.i,ru=S.rules[i];
+ const k=t.dataset.k,ck=t.dataset.ck,j=+t.dataset.c;
+ if(k==='on')ru.on=t.checked;else if(k==='name')ru.name=t.value;else if(k==='any')ru.any=t.value==='1';else if(k==='act')ru.act=t.value;
+ else if(k==='addc'&&!chg)ru.conds.push({f:'clip',op:'normal',v:''});
+ else if(k==='rm'&&!chg)S.rules.splice(i,1);
+ else if((k==='up'||k==='dn')&&!chg){const to=i+(k==='up'?-1:1);if(to>=0&&to<S.rules.length)[S.rules[i],S.rules[to]]=[S.rules[to],S.rules[i]]}
+ else if(ck==='x'&&!chg)ru.conds.splice(j,1);
+ else if(ck==='f'){const F=FIELDS[t.value];ru.conds[j]={f:t.value,op:F.ops[0][0],v:F.v==='cat'?'meme':F.v==='num'?6:''}}
+ else if(ck==='op')ru.conds[j].op=t.value;
+ else if(ck==='v')ru.conds[j].v=t.type==='number'?+t.value:t.value;
+ else return;
+ saveRules();if(!typing)drawRules()}
+function saveRules(){ls.set('rules',S.rules);loadPhrases().then(()=>refresh())}
+$('#rAdd').onclick=()=>{S.rules.push({id:'r'+Date.now(),name:'New rule',on:true,any:false,act:'del',conds:[{f:'clip',op:'normal',v:''}]});saveRules();drawRules()};
+$('#rReset').onclick=async()=>{if(await confirmDlg('Replace your rules with the starter set?','Replace')){S.rules=structuredClone(STARTER);saveRules();drawRules()}};
+
+/* ---------- bin & commit ---------- */
+const thumbs=new Map();
+async function thumb(r){if(thumbs.has(r.id))return thumbs.get(r.id);
+ const p=(async()=>{try{const b=await createImageBitmap(await fileOf(r));const s=200/Math.max(b.width,b.height);const c=document.createElement('canvas');c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();
+  return URL.createObjectURL(await new Promise(ok=>c.toBlob(ok,'image/jpeg',.7)))}catch{return ''}})();thumbs.set(r.id,p);return p}
+let io;
+function drawBin(){
+ const B=S.recs.filter(r=>r.dec==='del'&&!r.gone);
+ $('#binH').textContent=`Bin · ${B.length}`;
+ const perm=S.opt.mode==='perm',ro=S.readonly||S.roots.some(r=>r.ro);
+ $('#binGo').textContent=ro?`Download list of ${B.length}`:perm?`Delete ${B.length} permanently`:`Move ${B.length} to _trash`;
+ $('#binGo').disabled=!B.length;
+ $('#binHint').textContent=ro?'This browser cannot delete files. Download the list and delete them in your gallery.':perm?'Tap an image to take it out. Committing deletes these for good.':'Tap an image to take it out. They move to a hidden _trash folder in each scanned folder; empty it in your Files app when sure.';
+ const nSug=S.recs.filter(r=>!r.dec&&!r.gone&&r.sug?.a==='del').length;
+ $('#binAddSug').textContent=`+ Add all ${nSug} suggested deletes`;$('#binAddSug').disabled=!nSug;
+ io?.disconnect();io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){const r=S.byId.get(+en.target.dataset.id);thumb(r).then(u=>{if(u)en.target.querySelector('img').src=u});io.unobserve(en.target)}}),{root:$('#sBin>div')});
+ $('#binGrid').innerHTML=B.map(r=>`<button class="th${r.prot?' p':''}" data-id="${r.id}" aria-label="Take ${esc(r.name)} out of the bin"><img alt=""><span>${esc(r.name)}</span></button>`).join('');
+ $('#binGrid').querySelectorAll('.th').forEach(t=>io.observe(t));
+}
+$('#bCommit').onclick=()=>{$('#sBin').classList.remove('hide');$('#binProg').textContent='';drawBin()};
+$('#binClose').onclick=()=>{$('#sBin').classList.add('hide');refresh(true)};
+$('#sBin').onclick=e=>{if(e.target.id==='sBin')$('#binClose').click()};
+$('#binGrid').onclick=e=>{const t=e.target.closest('.th');if(!t)return;const r=S.byId.get(+t.dataset.id);S.hist.push({id:r.id,prev:'del'});r.dec=null;persist(r);t.remove();drawBin()};
+$('#binAddSug').onclick=async()=>{const L=S.recs.filter(r=>!r.dec&&!r.gone&&r.sug?.a==='del');const np=L.filter(r=>r.prot).length;
+ if(!(await confirmDlg(`Add ${L.length} suggested deletes to the bin?${np?` ${np} of them have a person or physique.`:''} You can still take any out before committing.`,'Add')))return;
+ L.forEach(r=>{r.dec='del';persist(r)});drawBin()};
+$('#binGo').onclick=async()=>{
+ const B=S.recs.filter(r=>r.dec==='del'&&!r.gone);if(!B.length)return;
+ const ro=S.readonly||S.roots.some(r=>r.ro);
+ const man={when:new Date().toString(),mode:ro?'list':S.opt.mode,files:B.map(r=>({folder:r.rootName+'/'+r.folder,name:r.name,size:r.size,date:new Date(r.mtime).toString(),reason:r.sug?.why||'swiped'}))};
+ if(ro){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([man.files.map(f=>f.folder+'/'+f.name).join('\n')],{type:'text/plain'}));a.download='sift-delete-list.txt';a.click();return}
+ const perm=S.opt.mode==='perm';
+ if(!(await confirmDlg(perm?`Permanently delete ${B.length} files? This cannot be undone.`:`Move ${B.length} files to _trash?`,perm?'Delete':'Move')))return;
+ $('#binGo').disabled=true;let done=0,fail=0;const trash=new Map();
+ const tdir=async ri=>{if(trash.has(ri))return trash.get(ri);const d=await S.roots[ri].handle.getDirectoryHandle('_trash',{create:true});
+  try{await d.getFileHandle('.nomedia',{create:true})}catch{}trash.set(ri,d);return d};
+ for(const r of B){
+  try{
+   if(perm){await r.parent.removeEntry(r.name)}
+   else{const d=await tdir(r.root);const nn=(r.folder?r.folder.replace(/\//g,'__')+'__':'')+r.name;let moved=false;
+    if(r.fh.move){try{await r.fh.move(d,nn);moved=true}catch{}}
+    if(!moved){const f=await fileOf(r);const nh=await d.getFileHandle(nn,{create:true});const w=await nh.createWritable();await w.write(f);await w.close();await r.parent.removeEntry(r.name)}}
+   r.gone=true;db.del('files',r.key);done++;
+  }catch(err){fail++;r.err=String(err.message||err)}
+  $('#binProg').textContent=`${perm?'Deleting':'Moving'}… ${done+fail} of ${B.length}${fail?` · ${fail} failed`:''}`;
+ }
+ try{const d=await tdir(0);const h=await d.getFileHandle(`sift-log-${Date.now()}.json`,{create:true});const w=await h.createWritable();await w.write(JSON.stringify(man,null,1));await w.close()}catch{}
+ $('#binProg').textContent=`Done: ${done} ${perm?'deleted':'moved to _trash'}${fail?`, ${fail} failed (still in the bin)`:''}.`;
+ S.hist=S.hist.filter(h=>!S.byId.get(h.id).gone);
+ findDupes();drawBin();refresh(true);
+};
+
+/* ---------- OCR (optional) ---------- */
+async function ocr(){
+ const T=S.recs.filter(r=>r.shot&&r.text==null&&!r.gone).sort((a,b)=>b.mtime-a.mtime);if(!T.length)return;
+ if(DEMO){T.forEach(r=>{r.text=window.__demo[r.name]?.txt||''});return refresh(true)}
+ setProg(0,'Loading text reader…');
+ try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src=TESS;s.onload=ok;s.onerror=no;document.head.append(s)})}catch{return setProg(null,'Text reader could not load. Text rules are off.')}
+ const w=await Tesseract.createWorker('eng');let k=0;
+ for(const r of T){if(r.gone)continue;try{const f=await fileOf(r);const {data}=await w.recognize(f);r.text=data.text||'';persist(r)}catch{r.text=''}
+  k++;setProg(k/T.length,`Reading text ${k} of ${T.length}`);if(k%6===0)refresh()}
+ await w.terminate();setProg(1,`${S.recs.length} images ready · text read`);refresh(true);
+}
+
+/* ---------- ui bits ---------- */
+function setProg(f,t){if(f!=null)$('#prog i').style.width=Math.round(f*100)+'%';$('#progTxt').textContent=t}
+function toast(t){setProg(null,t)}
+function confirmDlg(t,yes='Delete'){return new Promise(ok=>{$('#dlgT').textContent=t;$('#dlgY').textContent=yes;$('#dlg').classList.remove('hide');$('#dlgY').focus();
+ const done=v=>{$('#dlg').classList.add('hide');$('#dlgY').onclick=$('#dlgN').onclick=null;ok(v)};$('#dlgY').onclick=()=>done(true);$('#dlgN').onclick=()=>done(false)})}
+
+/* ---------- demo ---------- */
+function makeDemoFS(){
+ class F{constructor(n,b,t){this.kind='file';this.name=n;this.b=b;this.t=t}async getFile(){return new File([this.b],this.name,{lastModified:this.t,type:this.b.type})}
+  async createWritable(){const p=[];return {write:async d=>p.push(d),close:async()=>{this.b=new Blob(p)}}}}
+ class D{constructor(n){this.kind='directory';this.name=n;this.e=new Map()}
+  async *values(){for(const v of [...this.e.values()])yield v}
+  async getDirectoryHandle(n,o){if(!this.e.has(n)){if(!o?.create)throw new Error('NotFound');this.e.set(n,new D(n))}return this.e.get(n)}
+  async getFileHandle(n,o){if(!this.e.has(n)){if(!o?.create)throw new Error('NotFound');this.e.set(n,new F(n,new Blob([]),Date.now()))}return this.e.get(n)}
+  async removeEntry(n){this.e.delete(n)}async queryPermission(){return 'granted'}async requestPermission(){return 'granted'}}
+ const root=new D('Screenshots'),wa=new D('WhatsApp');root.e.set('WhatsApp',wa);
+ const spec=[['chat',6,'Hey are we still on for dinner?\nYes 7pm'],['meme',5,''],['receipt',3,'Receipt\nTotal $42.80\nPaid'],['ticket',2,'BOARDING PASS SQ 862'],['appui',5,'Settings\nWi-Fi\nBluetooth'],['physique',4,''],['people',4,''],['shopping',3,'Add to cart $29'],['other',2,''],['map',2,'Directions 12 min']];
+ const col={chat:'#1f6f5c',meme:'#a33',receipt:'#eee',ticket:'#235',appui:'#333',physique:'#7a5a44',people:'#c9a',shopping:'#e70',other:'#050505',map:'#6a8'};
+ let n=0;window.__demo={};
+ for(const [cat,k,txt] of spec)for(let i=0;i<k;i++){
+  const c=document.createElement('canvas');c.width=540;c.height=1170;const x=c.getContext('2d');
+  x.fillStyle=col[cat];x.fillRect(0,0,540,1170);
+  if(cat==='people'||cat==='physique'){x.fillStyle='#f1c7a3';x.beginPath();x.arc(270,360,110,0,7);x.fill();x.fillRect(150,480,240,420)}
+  if(cat!=='other'){x.fillStyle=cat==='receipt'?'#111':'#fff';x.font='bold 44px system-ui';x.fillText(CATS[cat],40,100);x.font='28px system-ui';(txt||'').split('\n').forEach((l,j)=>x.fillText(l,40,180+j*44))}
+  x.fillStyle='rgba(255,255,255,.15)';x.fillRect(40,1000,460,20+i*8);
+  const d=new Date(Date.now()-((n*37)%30)*30*864e5);
+  const nm=`Screenshot_${d.toISOString().slice(0,10).replace(/-/g,'')}_${String(n).padStart(3,'0')}.png`;
+  const url=c.toDataURL('image/png');const bin=atob(url.split(',')[1]);const u8=new Uint8Array(bin.length);for(let q=0;q<bin.length;q++)u8[q]=bin.charCodeAt(q);
+  const f=new F(nm,new Blob([u8],{type:'image/png'}),d.getTime());(n%7===0?wa:root).e.set(nm,f);
+  window.__demo[nm]={cat,txt};if(cat==='meme'&&(i===1||i===2))window.__demo[nm].twin=true;n++}
+ return root}
+function demoWorker(){
+ const R=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(7);
+ const base={};for(const c of Object.keys(CATS)){const v=new Float32Array(64);for(let i=0;i<64;i++)v[i]=R()-.5;base[c]=v}
+ const nrm=v=>{let s=0;for(const x of v)s+=x*x;s=Math.sqrt(s);return v.map(x=>x/s)};
+ const mix=(c,amt,seed)=>{const r2=(s=>()=>(s=(s*48271)%2147483647)/2147483647)(seed+1);return nrm(base[c].map(x=>x+(r2()-.5)*amt))};
+ const wk={postMessage:m=>setTimeout(()=>{
+  if(m.t==='init'){let a=0;const iv=setInterval(()=>{a+=30e6;wk.onmessage({data:{t:'load',a:Math.min(a,90e6),b:90e6}});if(a>=90e6){clearInterval(iv);wk.onmessage({data:{t:'ready'}})}},120)}
+  if(m.t==='text')wk.onmessage({data:{t:'text',key:m.key,embs:m.texts.map(t=>{const l=LABELS.find(x=>x[1]===t);if(l)return mix(l[0],.25,1);
+   const c=/gym|physique|muscle|shirtless/.test(t)?'physique':/receipt|pay/.test(t)?'receipt':/meme|funny/.test(t)?'meme':/chat|message/.test(t)?'chat':/person|people|friend/.test(t)?'people':'appui';return mix(c,.4,2)})}});
+  if(m.t==='img'){const d=window.__demo[m.file.name]||{cat:'appui'};const seed=d.twin?999:m.id;
+   wk.onmessage({data:{t:'img',id:m.id,w:540,h:1170,emb:mix(d.cat,.35,seed),faces:d.cat==='people'?1:0,hash:d.cat==='meme'&&d.twin?[123,456]:[m.id*2654435761>>>0,m.id*40503>>>0],mean:d.cat==='other'?3:120,sd:d.cat==='other'?1:50,sharp:20}})}},m.t==='img'?60:10),onmessage:null};
+ return wk}
+
+loadRoots();
+if(DEMO){$('#oOcr').checked=true;S.opt.ocr=true}
+window.__S=S;
+}
+</script>
+</body>
+</html>
